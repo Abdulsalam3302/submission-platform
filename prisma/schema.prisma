@@ -1,0 +1,332 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  RESEARCHER
+  PHYSICIAN
+  ADMIN
+}
+
+enum StudyType {
+  RCT
+  COHORT
+  SYSTEMATIC_REVIEW
+  CASE_REPORT
+  DIAGNOSTIC
+  OTHER
+}
+
+enum PipelineMode {
+  SEQUENTIAL
+  CASCADE
+  PARALLEL_APPROVED
+}
+
+enum WaterfallTier {
+  T1_STRETCH
+  T2_PRIMARY
+  T3_FALLBACK
+  T4_SAFETY
+}
+
+enum SubmissionStatus {
+  DRAFT
+  AI_FORMATTING
+  SRS_CHECK
+  AWAITING_PHYSICIAN_REVIEW
+  PHYSICIAN_APPROVED
+  AWAITING_RESEARCHER_PROOF
+  AGENT_PREFILLING
+  CHECKPOINT
+  PHYSICIAN_SUBMITTING
+  SUBMITTED
+  REJECTED
+  ACCEPTED
+  TRANSFERRED
+}
+
+enum AgentRunStatus {
+  PENDING
+  RUNNING
+  CHECKPOINT
+  COMPLETED
+  FAILED
+}
+
+enum RejectionType {
+  SCOPE_MISMATCH
+  SIGNIFICANCE
+  METHODOLOGY
+  FORMATTING
+  ETHICS
+  POST_REVIEW
+  UNKNOWN
+}
+
+enum SrsGate {
+  BLOCK
+  WARN
+  PASS
+  FAST_TRACK
+}
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  name          String?
+  role          UserRole  @default(RESEARCHER)
+  orcid         String?
+  image         String?
+  emailVerified DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  accounts            Account[]
+  sessions            Session[]
+  manuscripts         Manuscript[]
+  physicianReviews    PhysicianReview[]
+  assignedAttempts    SubmissionAttempt[] @relation("PhysicianAttempts")
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+model Manuscript {
+  id              String     @id @default(cuid())
+  userId          String
+  title           String?
+  studyType       StudyType  @default(OTHER)
+  status          String     @default("draft")
+  extractedJson   String?
+  srsScore        Float?
+  srsGate         SrsGate?
+  srsBreakdown    String?
+  citationReport  String?
+  integrityReport String?
+  velocityStats   String?
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+
+  user       User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  files      ManuscriptFile[]
+  authors    Author[]
+  pipelines  JournalPipeline[]
+  attempts   SubmissionAttempt[]
+}
+
+model ManuscriptFile {
+  id           String   @id @default(cuid())
+  manuscriptId String
+  filename     String
+  mimeType     String
+  sizeBytes    Int
+  storagePath  String
+  version      Int      @default(1)
+  isPrimary    Boolean  @default(false)
+  createdAt    DateTime @default(now())
+
+  manuscript Manuscript @relation(fields: [manuscriptId], references: [id], onDelete: Cascade)
+}
+
+model Author {
+  id             String  @id @default(cuid())
+  manuscriptId   String
+  name           String
+  email          String?
+  orcid          String?
+  affiliations   String?
+  creditRoles    String?
+  isCorresponding Boolean @default(false)
+  orderIndex     Int     @default(0)
+
+  manuscript Manuscript @relation(fields: [manuscriptId], references: [id], onDelete: Cascade)
+}
+
+model Journal {
+  id                String   @id @default(cuid())
+  name              String
+  issn              String?
+  publisher         String?
+  submissionUrl     String?
+  systemType        String?
+  exclusivityPolicy String?
+  openAccess        Boolean  @default(false)
+  impactFactor      Float?
+  scopeKeywords     String?
+  metadataJson      String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  pipelineItems SubmissionPipelineItem[]
+  attempts        SubmissionAttempt[]
+}
+
+model JournalPipeline {
+  id           String       @id @default(cuid())
+  manuscriptId String
+  mode         PipelineMode @default(SEQUENTIAL)
+  optimizer    String       @default("balanced")
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  manuscript Manuscript               @relation(fields: [manuscriptId], references: [id], onDelete: Cascade)
+  items      SubmissionPipelineItem[]
+}
+
+model SubmissionPipelineItem {
+  id         String        @id @default(cuid())
+  pipelineId String
+  journalId  String
+  tier       WaterfallTier
+  orderIndex Int           @default(0)
+  fitScore   Float?
+  deskRisk   Float?
+
+  pipeline JournalPipeline @relation(fields: [pipelineId], references: [id], onDelete: Cascade)
+  journal  Journal         @relation(fields: [journalId], references: [id])
+}
+
+model SubmissionAttempt {
+  id              String           @id @default(cuid())
+  manuscriptId    String
+  journalId       String
+  physicianId     String?
+  status          SubmissionStatus @default(DRAFT)
+  tier            WaterfallTier?
+  confirmationId  String?
+  submittedAt     DateTime?
+  decidedAt       DateTime?
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  manuscript   Manuscript              @relation(fields: [manuscriptId], references: [id], onDelete: Cascade)
+  journal      Journal                 @relation(fields: [journalId], references: [id])
+  physician    User?                   @relation("PhysicianAttempts", fields: [physicianId], references: [id])
+  packages     SubmissionPackage[]
+  reviews      PhysicianReview[]
+  agentRuns    AgentRun[]
+  confirmation SubmissionConfirmation?
+  rejection    RejectionRecord?
+}
+
+model SubmissionPackage {
+  id          String   @id @default(cuid())
+  attemptId   String
+  packageType String
+  storagePath String?
+  contentJson String?
+  createdAt   DateTime @default(now())
+
+  attempt SubmissionAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+}
+
+model PhysicianReview {
+  id              String   @id @default(cuid())
+  attemptId       String
+  physicianId     String
+  checklistJson   String
+  parallelApproved Boolean @default(false)
+  notes           String?
+  approvedAt      DateTime?
+  createdAt       DateTime @default(now())
+
+  attempt   SubmissionAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  physician User              @relation(fields: [physicianId], references: [id])
+}
+
+model AgentRun {
+  id           String         @id @default(cuid())
+  attemptId    String
+  agentType    String
+  adapter      String?
+  status       AgentRunStatus @default(PENDING)
+  checkpoint   String?
+  logsJson     String?
+  screenshots  String?
+  durationMs   Int?
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+
+  attempt SubmissionAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+}
+
+model SubmissionConfirmation {
+  id            String   @id @default(cuid())
+  attemptId     String   @unique
+  confirmationId String
+  screenshotPath String?
+  portalUrl     String?
+  createdAt     DateTime @default(now())
+
+  attempt SubmissionAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+}
+
+model RejectionRecord {
+  id           String        @id @default(cuid())
+  attemptId    String        @unique
+  type         RejectionType @default(UNKNOWN)
+  letterText   String?
+  parsedAction String?
+  cascadeSuggested Boolean   @default(false)
+  createdAt    DateTime      @default(now())
+
+  attempt SubmissionAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  entityType String
+  entityId   String
+  action     String
+  actorId    String?
+  metadata   String?
+  createdAt  DateTime @default(now())
+}
+
+model EvalResult {
+  id         String   @id @default(cuid())
+  evalType   String
+  targetId   String?
+  score      Float?
+  passed     Boolean
+  breakdown  String?
+  createdAt  DateTime @default(now())
+}

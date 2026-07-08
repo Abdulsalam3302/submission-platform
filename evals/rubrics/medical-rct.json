@@ -1,0 +1,40 @@
+# Submission Readiness Score — RCT (CONSORT-based)
+
+Version: 1.0.0
+
+## Dimensions
+
+| ID | Dimension | Weight | Auto | Items |
+|----|-----------|--------|------|-------|
+| CIT | Citation integrity | 0.20 | yes | DOI verify, retraction check, ref count |
+| RPT | Reporting (CONSORT) | 0.20 | yes | 23 CONSORT items |
+| META | Metadata completeness | 0.15 | yes | Title, abstract, keywords, authors |
+| FMT | Journal formatting | 0.15 | yes | Word limits, refs, figures |
+| ETH | Ethics & declarations | 0.10 | yes+physician | IRB, consent, trial reg, COI |
+| FIT | Journal fit | 0.10 | yes | Scope match score |
+| LNG | Language & structure | 0.05 | yes | Section order, clarity flags |
+| COV | Cover letter | 0.05 | yes+physician | Fit claim accuracy |
+
+## CONSORT checklist (subset — full 23 in evals/rubrics/medical-rct.json)
+
+- [ ] Trial registered with ID matching methods
+- [ ] CONSORT flow diagram present or flagged missing
+- [ ] Randomization method described
+- [ ] Blinding described
+- [ ] Primary outcome pre-specified
+- [ ] Sample size calculation reported
+- [ ] CONSORT checklist completed
+
+## Gates
+
+- `block`: score < 60 OR any ethics item fail OR retracted citation
+- `warn`: score 60–79 OR CONSORT < 80% complete
+- `pass`: score >= 80
+- `fast_track`: score >= 90 AND physician pre-approved study type
+
+## Journal calibration
+
+Multiply FIT dimension by journal tier factor:
+- T1 stretch (IF > 10): require FIT >= 0.75 to pass
+- T2 primary: require FIT >= 0.65
+- T3/T4: require FIT >= 0.50

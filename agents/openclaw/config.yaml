@@ -1,0 +1,45 @@
+# OpenClaw configuration for submission platform
+# Docs: https://openclawlab.com/en/docs/tools/browser/
+
+agents:
+  defaults:
+    sandbox:
+      browser:
+        allowHostControl: true  # physician attached mode for MFA sessions
+
+browser:
+  defaultProfile: openclaw  # isolated managed browser for crawlers + pre-fill
+  profiles:
+    openclaw:
+      # Managed isolated Chromium — guideline crawling, headless pre-fill
+      color: "#FF6B35"
+      headless: true
+    chrome:
+      # Extension relay — physician's logged-in session (MFA already cleared)
+      # Requires OpenClaw Browser Relay extension attached to tab
+      color: "#4A90D9"
+
+# Tasks routed to OpenClaw (vs Playwright)
+tasks:
+  guideline_crawl:
+    profile: openclaw
+    headless: true
+    timeout_ms: 120000
+
+  portal_fallback_prefill:
+    profile: openclaw
+    headless: false  # physician can watch
+    checkpoint_before_submit: true
+
+  status_poll:
+    profile: openclaw
+    headless: true
+    cron: "0 8 * * *"  # daily 8am — via Hermes cron integration
+
+# Security
+security:
+  never_store_passwords_in_snapshots: true
+  screenshot_redact_fields:
+    - password
+    - api_key
+    - credit_card
