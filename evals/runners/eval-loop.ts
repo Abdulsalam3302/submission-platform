@@ -208,10 +208,17 @@ function runIntegrityMetrics(): MetricResult[] {
 }
 
 function runSequentialSafety(): MetricResult[] {
-  // Unit-level: after generatePackages logic, only index 0 should be active.
-  // We simulate the rule here.
-  const statuses = ["AWAITING_PHYSICIAN_REVIEW", "DRAFT", "DRAFT", "DRAFT"];
-  const active = statuses.filter((s) => s === "AWAITING_PHYSICIAN_REVIEW").length;
+  // Parallel package prep is allowed; only one attempt may be active for approval/final submit.
+  const statuses = ["AWAITING_RESEARCHER_PROOF", "DRAFT", "DRAFT", "DRAFT"];
+  const activeStatuses = new Set([
+    "AWAITING_RESEARCHER_PROOF",
+    "PHYSICIAN_APPROVED",
+    "AGENT_PREFILLING",
+    "CHECKPOINT",
+    "PHYSICIAN_SUBMITTING",
+    "SUBMITTED",
+  ]);
+  const active = statuses.filter((s) => activeStatuses.has(s)).length;
   const score = active === 1 ? 1 : 0;
   return [
     {
@@ -219,7 +226,7 @@ function runSequentialSafety(): MetricResult[] {
       score,
       target: 1,
       passed: score === 1,
-      detail: `active=${active}`,
+      detail: `active_for_final=${active}`,
     },
   ];
 }

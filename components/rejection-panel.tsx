@@ -83,7 +83,7 @@ export function RejectionPanel({
             )}
             {result.nextJournal ? (
               <p className="font-medium text-primary">
-                ✓ Next journal queued: {result.nextJournal.journalName} — physician notified
+                ✓ Next journal queued: {result.nextJournal.journalName} — approve when ready
               </p>
             ) : (
               <p className="text-muted-foreground">No more journals in pipeline.</p>

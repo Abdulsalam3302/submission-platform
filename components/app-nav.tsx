@@ -6,7 +6,6 @@ import { Button } from "@/components/ui/button";
 
 export function AppNav() {
   const { data: session } = useSession();
-  const role = session?.user?.role;
 
   return (
     <header className="border-b bg-card/80 backdrop-blur">
@@ -23,14 +22,6 @@ export function AppNav() {
               <Link href="/upload" className="text-muted-foreground hover:text-foreground">
                 Upload
               </Link>
-              <Link href="/pricing" className="text-muted-foreground hover:text-foreground">
-                Pricing
-              </Link>
-              {(role === "PHYSICIAN" || role === "ADMIN") && (
-                <Link href="/physician" className="text-muted-foreground hover:text-foreground">
-                  Physician queue
-                </Link>
-              )}
               <span className="hidden text-muted-foreground sm:inline">{session.user.email}</span>
               <Button variant="outline" size="sm" onClick={() => signOut({ callbackUrl: "/login" })}>
                 Sign out

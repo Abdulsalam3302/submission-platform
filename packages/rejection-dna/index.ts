@@ -122,7 +122,7 @@ export function classifyRejection(letterText: string): RejectionAnalysis {
     return {
       type: "UNKNOWN",
       confidence: 0.5,
-      summary: "Rejection reason unclear — physician will review letter",
+      summary: "Rejection reason unclear — review the letter and choose next journal",
       nextAction: "Physician selects next journal from pipeline",
       cascadeSuggested: false,
       blockResubmit: false,

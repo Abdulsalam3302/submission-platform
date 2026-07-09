@@ -1,7 +1,8 @@
 {
   "name": "submission-platform",
   "version": "0.1.0",
-  "private": true,
+  "private": false,
+  "license": "MIT",
   "scripts": {
     "dev": "next dev --turbopack",
     "build": "next build",
@@ -14,7 +15,9 @@
     "eval:srs": "tsx evals/runners/srs-eval.ts",
     "eval:citations": "tsx evals/runners/citation-eval.ts",
     "eval:loop": "tsx evals/runners/eval-loop.ts",
-    "eval:all": "npm run eval:srs && npm run eval:loop",
+    "eval:investigate": "tsx evals/runners/investigate-loop.ts",
+    "eval:evolve": "bash scripts/evolve-loop.sh",
+    "eval:all": "npm run eval:srs && npm run eval:loop && npm run eval:investigate",
     "agent:em": "tsx agents/playwright/run-em-prefill.ts"
   },
   "dependencies": {

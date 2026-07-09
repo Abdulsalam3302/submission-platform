@@ -11,13 +11,13 @@ export default async function HomePage() {
   return (
     <div className="space-y-16 py-8">
       <section className="mx-auto max-w-2xl text-center space-y-6">
-        <p className="text-sm font-medium text-primary">Medical research submission</p>
+        <p className="text-sm font-medium text-primary">Open-source manuscript submission</p>
         <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">
-          Upload once.<br />Submit until accepted.
+          Upload once.<br />Packages ready.
         </h1>
         <p className="text-lg text-muted-foreground">
-          AI prepares every journal package. A physician reviews medical compliance and submits on your behalf.
-          No more reformatting after every rejection.
+          Auto-detect study type, build an MDPI/Springer-focused pipeline, download compliance packages,
+          and approve before any final portal submit.
         </p>
         <div className="flex flex-wrap justify-center gap-3">
           <Link href="/login">
@@ -33,9 +33,9 @@ export default async function HomePage() {
 
       <section className="grid gap-4 sm:grid-cols-3">
         {[
-          { stat: "~90%", label: "less admin time per journal" },
-          { stat: "48h", label: "to first submission" },
-          { stat: "SRS", label: "quality gate before submit" },
+          { stat: "1 upload", label: "auto study type + SRS" },
+          { stat: "4 pubs", label: "MDPI · Springer · Wiley · Medknow" },
+          { stat: "Approve", label: "gate before final submit" },
         ].map((item) => (
           <Card key={item.label}>
             <CardContent className="pt-6 text-center">
@@ -52,17 +52,17 @@ export default async function HomePage() {
           <li>
             <span className="font-medium text-foreground">1. Upload once</span>
             <br />
-            AI extracts metadata, verifies citations, scores readiness.
+            AI extracts metadata, detects study type, verifies citations, scores readiness.
           </li>
           <li>
-            <span className="font-medium text-foreground">2. Waterfall pipeline</span>
+            <span className="font-medium text-foreground">2. Auto pipeline</span>
             <br />
-            Tiered journals prepared in parallel; submit sequentially.
+            Parallel packages for target journals (cover letter, EQUATOR, guidelines).
           </li>
           <li>
-            <span className="font-medium text-foreground">3. Physician submits</span>
+            <span className="font-medium text-foreground">3. You approve</span>
             <br />
-            Medical QA, portal pre-fill, you approve the PDF proof.
+            Download files, approve, run portal pre-fill, then final submit.
           </li>
         </ol>
       </section>

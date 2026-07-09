@@ -116,7 +116,7 @@ export const METRICS: MetricDef[] = [
   {
     id: "pipeline_sequential_safety",
     name: "Sequential pipeline safety",
-    description: "Only one active physician-review attempt at a time",
+    description: "Only one active approval/final-submit attempt at a time",
     target: 1.0,
     weight: 1.5,
   },

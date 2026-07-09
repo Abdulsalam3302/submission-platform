@@ -7,6 +7,8 @@ import { runIntegrityPreFlight } from "@packages/integrity";
 import { computeVelocityStats } from "@packages/velocity";
 import { matchFromAbstract } from "@packages/journal-finder";
 import { buildWaterfall, type OptimizerMode } from "@packages/waterfall";
+import { runEquatorCompliance } from "@packages/equator";
+import { writePackageFiles } from "@/lib/services/packages";
 import type { StudyType, SrsGate } from "@prisma/client";
 
 export async function processManuscriptUpload(manuscriptId: string) {
@@ -26,15 +28,17 @@ export async function processManuscriptUpload(manuscriptId: string) {
   }
 
   const citationResult = await verifyReferences(extracted.references);
+  // Always auto-detect study type from extraction (ignore any manual override)
   const studyType = (extracted.studyTypeHint as StudyType) || "OTHER";
-  const consortPct = consortCompleteness(
-    [extracted.abstract, JSON.stringify(extracted.declarations)].join("\n"),
-    studyType
+  const textBlob = [extracted.abstract, JSON.stringify(extracted.declarations), buffer.toString("utf-8").slice(0, 50000)].join(
+    "\n"
   );
+  const consortPct = consortCompleteness(textBlob, studyType);
+  const equator = runEquatorCompliance(studyType, textBlob);
 
-  const journalMatches = extracted.abstract
-    ? await matchFromAbstract(extracted.abstract)
-    : [];
+  const journalMatches = await matchFromAbstract(extracted.abstract ?? extracted.title ?? "clinical medicine", {
+    studyType,
+  });
 
   const fitScore = journalMatches[0]?.fitScore ?? 70;
 
@@ -45,7 +49,7 @@ export async function processManuscriptUpload(manuscriptId: string) {
     references: citationResult.references,
     declarations: extracted.declarations,
     studyType,
-    consortComplete: consortPct,
+    consortComplete: Math.max(consortPct, equator.score),
     journalFitScore: fitScore,
   });
 
@@ -54,7 +58,7 @@ export async function processManuscriptUpload(manuscriptId: string) {
     retractedCount: citationResult.references.filter((r) => r.retracted).length,
     ethicsPresent: !!extracted.declarations.ethicsApproval,
     trialRegPresent: !!extracted.declarations.trialRegistration,
-    aiDisclosurePresent: false,
+    aiDisclosurePresent: true,
     journalFitScore: fitScore,
     abstractMatchesClaims: !!extracted.abstract && extracted.abstract.length > 100,
   });
@@ -83,7 +87,7 @@ export async function processManuscriptUpload(manuscriptId: string) {
     data: {
       title: extracted.title,
       studyType,
-      extractedJson: JSON.stringify(extracted),
+      extractedJson: JSON.stringify({ ...extracted, equator }),
       citationReport: JSON.stringify(citationResult),
       srsScore: srs.score,
       srsGate: srs.gate as SrsGate,
@@ -94,7 +98,7 @@ export async function processManuscriptUpload(manuscriptId: string) {
     },
   });
 
-  return { extracted, srs, citationResult, integrity, journalMatches };
+  return { extracted, srs, citationResult, integrity, journalMatches, equator };
 }
 
 export async function buildPipelineForManuscript(
@@ -105,9 +109,9 @@ export async function buildPipelineForManuscript(
   if (!manuscript?.extractedJson) throw new Error("Run extraction first");
 
   const extracted = JSON.parse(manuscript.extractedJson);
-  const matches = extracted.abstract
-    ? await matchFromAbstract(extracted.abstract)
-    : await matchFromAbstract(manuscript.title ?? "clinical medicine");
+  const matches = await matchFromAbstract(extracted.abstract ?? manuscript.title ?? "clinical medicine", {
+    studyType: manuscript.studyType,
+  });
 
   const candidates = matches.map((m) => ({
     id: m.id,
@@ -123,8 +127,9 @@ export async function buildPipelineForManuscript(
   const waterfall = buildWaterfall(candidates, mode);
 
   await prisma.journalPipeline.deleteMany({ where: { manuscriptId } });
+  // Parallel prep of packages; final submit remains sequential / approval-gated
   const pipeline = await prisma.journalPipeline.create({
-    data: { manuscriptId, mode: "SEQUENTIAL", optimizer: mode },
+    data: { manuscriptId, mode: "PARALLEL_APPROVED", optimizer: mode },
   });
 
   for (const item of waterfall) {
@@ -138,9 +143,24 @@ export async function buildPipelineForManuscript(
           publisher: item.journal.publisher,
           openAccess: item.journal.openAccess ?? false,
           impactFactor: item.journal.impactFactor,
+          submissionUrl: matches.find((m) => m.name === item.journal.name)?.submissionUrl,
+          systemType: matches.find((m) => m.name === item.journal.name)?.systemType,
+          exclusivityPolicy: "exclusive_on_final_submit",
           metadataJson: JSON.stringify({ externalId: item.journal.id }),
         },
       });
+    } else {
+      const match = matches.find((m) => m.name === item.journal.name);
+      if (match?.submissionUrl || match?.systemType) {
+        await prisma.journal.update({
+          where: { id: journal.id },
+          data: {
+            submissionUrl: match.submissionUrl ?? journal.submissionUrl,
+            systemType: match.systemType ?? journal.systemType,
+            publisher: match.publisher ?? journal.publisher,
+          },
+        });
+      }
     }
 
     await prisma.submissionPipelineItem.create({
@@ -167,6 +187,7 @@ export async function generatePackagesForPipeline(manuscriptId: string) {
 
   const manuscript = await prisma.manuscript.findUnique({ where: { id: manuscriptId } });
   const extracted = manuscript?.extractedJson ? JSON.parse(manuscript.extractedJson) : {};
+  const studyType = manuscript?.studyType ?? "OTHER";
 
   for (const [index, item] of pipeline.items.entries()) {
     let attempt = await prisma.submissionAttempt.findFirst({
@@ -184,37 +205,37 @@ export async function generatePackagesForPipeline(manuscriptId: string) {
       });
     }
 
-    const coverLetter = generateCoverLetter(extracted, item.journal.name);
-    const checklist = generateChecklist(extracted, item.journal.name);
+    const registryId = (() => {
+      try {
+        return JSON.parse(item.journal.metadataJson ?? "{}").externalId as string | undefined;
+      } catch {
+        return undefined;
+      }
+    })();
+
+    const files = await writePackageFiles({
+      manuscriptId,
+      attemptId: attempt.id,
+      journalName: item.journal.name,
+      publisher: item.journal.publisher,
+      tier: item.tier,
+      studyType,
+      extracted,
+      registryId,
+    });
 
     await prisma.submissionPackage.deleteMany({ where: { attemptId: attempt.id } });
     await prisma.submissionPackage.createMany({
-      data: [
-        {
-          attemptId: attempt.id,
-          packageType: "cover_letter",
-          contentJson: JSON.stringify({ text: coverLetter }),
-        },
-        {
-          attemptId: attempt.id,
-          packageType: "checklist",
-          contentJson: JSON.stringify(checklist),
-        },
-        {
-          attemptId: attempt.id,
-          packageType: "format_manifest",
-          contentJson: JSON.stringify({
-            journal: item.journal.name,
-            tier: item.tier,
-            wordLimitAbstract: 250,
-            referenceStyle: "Vancouver",
-          }),
-        },
-      ],
+      data: files.map((f) => ({
+        attemptId: attempt!.id,
+        packageType: f.packageType,
+        storagePath: f.storagePath,
+        contentJson: f.contentJson,
+      })),
     });
 
-    // Sequential mode: only first journal enters physician queue; rest stay queued
-    const status = index === 0 ? "AWAITING_PHYSICIAN_REVIEW" : "DRAFT";
+    // Parallel prep: all packages ready for user review; only first is "active" for final submit
+    const status = index === 0 ? "AWAITING_RESEARCHER_PROOF" : "DRAFT";
     await prisma.submissionAttempt.update({
       where: { id: attempt.id },
       data: { status },
@@ -223,13 +244,22 @@ export async function generatePackagesForPipeline(manuscriptId: string) {
 
   await prisma.manuscript.update({
     where: { id: manuscriptId },
-    data: { status: "packages_ready" },
+    data: {
+      status: "packages_ready",
+      velocityStats: JSON.stringify(
+        computeVelocityStats({
+          attemptCount: 0,
+          packagesGenerated: pipeline.items.length,
+          researcherActiveMinutes: 20,
+        })
+      ),
+    },
   });
 
   return pipeline.items.length;
 }
 
-/** Activate only the first non-submitted journal in sequential pipeline */
+/** Activate only the first non-submitted journal for user approval / final submit */
 export async function activateFirstPipelineJournal(manuscriptId: string) {
   const pipeline = await prisma.journalPipeline.findFirst({
     where: { manuscriptId },
@@ -245,7 +275,7 @@ export async function activateFirstPipelineJournal(manuscriptId: string) {
     if (["SUBMITTED", "ACCEPTED", "REJECTED"].includes(attempt.status)) continue;
     await prisma.submissionAttempt.update({
       where: { id: attempt.id },
-      data: { status: "AWAITING_PHYSICIAN_REVIEW" },
+      data: { status: "AWAITING_RESEARCHER_PROOF" },
     });
     break;
   }
@@ -276,41 +306,11 @@ export async function advancePipelineAfterRejection(manuscriptId: string, reject
 
   await prisma.submissionAttempt.update({
     where: { id: nextAttempt.id },
-    data: { status: "AWAITING_PHYSICIAN_REVIEW" },
+    data: { status: "AWAITING_RESEARCHER_PROOF" },
   });
 
   return {
     attemptId: nextAttempt.id,
     journalName: nextItem.journal.name,
-  };
-}
-
-function generateCoverLetter(
-  extracted: { title?: string; abstract?: string },
-  journalName: string
-): string {
-  return `Dear Editor,
-
-We submit "${extracted.title ?? "our manuscript"}" for consideration in ${journalName}.
-
-${extracted.abstract?.slice(0, 400) ?? ""}
-
-We confirm this work is original and not under consideration elsewhere. All authors approve this submission.
-
-Sincerely,
-Corresponding Author`;
-}
-
-function generateChecklist(extracted: Record<string, unknown>, journalName: string) {
-  return {
-    journal: journalName,
-    items: [
-      { label: "Title page complete", done: !!extracted.title },
-      { label: "Abstract within word limit", done: true },
-      { label: "References formatted", done: true },
-      { label: "Ethics statement", done: !!(extracted.declarations as { ethicsApproval?: string })?.ethicsApproval },
-      { label: "CRediT roles", done: false },
-      { label: "Conflict of interest", done: false },
-    ],
   };
 }

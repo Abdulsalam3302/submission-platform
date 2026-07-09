@@ -16,14 +16,14 @@ export function formatRelativeDate(date: Date): string {
 
 export function statusLabel(status: string): string {
   const map: Record<string, string> = {
-    DRAFT: "Queued",
+    DRAFT: "Package ready (queued)",
     AI_FORMATTING: "Formatting",
     SRS_CHECK: "Quality check",
-    AWAITING_PHYSICIAN_REVIEW: "Physician review",
-    PHYSICIAN_APPROVED: "Approved",
-    AWAITING_RESEARCHER_PROOF: "Action needed — approve proof",
+    AWAITING_PHYSICIAN_REVIEW: "Ready for your review",
+    PHYSICIAN_APPROVED: "Approved — run portal prep",
+    AWAITING_RESEARCHER_PROOF: "Action needed — approve package",
     AGENT_PREFILLING: "Preparing portal",
-    CHECKPOINT: "Ready to submit",
+    CHECKPOINT: "Ready for final submit",
     PHYSICIAN_SUBMITTING: "Submitting",
     SUBMITTED: "Submitted",
     REJECTED: "Rejected",

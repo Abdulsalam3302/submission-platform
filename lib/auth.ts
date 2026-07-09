@@ -36,12 +36,12 @@ export const authOptions: NextAuthOptions = {
       name: "Demo",
       credentials: {
         email: { label: "Email", type: "email" },
-        role: { label: "Role", type: "text" },
       },
       async authorize(credentials) {
         if (!credentials?.email) return null;
 
-        const role = (credentials.role as UserRole) || "RESEARCHER";
+        // Single researcher role — no physician/admin dual-role UX
+        const role: UserRole = "RESEARCHER";
         const user = await prisma.user.upsert({
           where: { email: credentials.email },
           update: { role },

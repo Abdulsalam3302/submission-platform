@@ -24,7 +24,7 @@ export default async function DashboardPage() {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">My submissions</h1>
-          <p className="text-muted-foreground">Upload once — we prepare, physician submits until accepted.</p>
+          <p className="text-muted-foreground">Upload once → auto pipeline → approve → packages ready.</p>
         </div>
         <div className="flex gap-2">
           <Link href="/upload">
@@ -56,14 +56,22 @@ export default async function DashboardPage() {
         <div className="grid gap-4">
           {manuscripts.map((m) => {
             const active = m.attempts.find((a) =>
-              ["SUBMITTED", "AWAITING_PHYSICIAN_REVIEW", "AWAITING_RESEARCHER_PROOF", "CHECKPOINT", "PHYSICIAN_SUBMITTING"].includes(
-                a.status
-              )
+              [
+                "SUBMITTED",
+                "AWAITING_RESEARCHER_PROOF",
+                "PHYSICIAN_APPROVED",
+                "CHECKPOINT",
+                "AGENT_PREFILLING",
+              ].includes(a.status)
             );
             const pipelineCount = m.pipelines[0]?.items.length ?? 0;
-            const submittedCount = m.attempts.filter((a) => a.status === "SUBMITTED" || a.status === "ACCEPTED").length;
+            const submittedCount = m.attempts.filter(
+              (a) => a.status === "SUBMITTED" || a.status === "ACCEPTED"
+            ).length;
             const progress = pipelineCount ? (submittedCount / pipelineCount) * 100 : 0;
-            const needsAction = m.attempts.some((a) => a.status === "AWAITING_RESEARCHER_PROOF");
+            const needsAction = m.attempts.some((a) =>
+              ["AWAITING_RESEARCHER_PROOF", "CHECKPOINT", "PHYSICIAN_APPROVED"].includes(a.status)
+            );
 
             let velocity = { hoursSavedVsDiy: 0 };
             try {
@@ -83,7 +91,11 @@ export default async function DashboardPage() {
                       </CardDescription>
                     </div>
                     {m.srsScore != null && (
-                      <Badge variant={m.srsGate === "BLOCK" ? "destructive" : m.srsGate === "WARN" ? "warning" : "success"}>
+                      <Badge
+                        variant={
+                          m.srsGate === "BLOCK" ? "destructive" : m.srsGate === "WARN" ? "warning" : "success"
+                        }
+                      >
                         SRS {Math.round(m.srsScore)}
                       </Badge>
                     )}

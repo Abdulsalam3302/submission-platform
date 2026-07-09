@@ -1,3 +1,5 @@
+import { matchJournalsForManuscript, type PublisherId } from "@packages/publishers";
+
 export interface JournalMatch {
   id: string;
   name: string;
@@ -8,8 +10,14 @@ export interface JournalMatch {
   openAccess: boolean;
   scopeOverlap: string[];
   submissionUrl?: string;
+  systemType?: string;
+  editorEmail?: string;
 }
 
+/**
+ * Prefer curated MDPI / Springer / Wiley / Medknow registry.
+ * Falls back to OpenAlex only if registry returns nothing.
+ */
 export async function searchOpenAlex(query: string, limit = 10): Promise<JournalMatch[]> {
   try {
     const url = new URL("https://api.openalex.org/sources");
@@ -18,9 +26,9 @@ export async function searchOpenAlex(query: string, limit = 10): Promise<Journal
     url.searchParams.set("filter", "type:journal");
 
     const res = await fetch(url.toString(), {
-      headers: { "User-Agent": "SubmissionPlatform/1.0" },
+      headers: { "User-Agent": "SubmissionPlatform/1.0 (open-source)" },
     });
-    if (!res.ok) return fallbackJournals(query);
+    if (!res.ok) return [];
 
     const data = await res.json();
     return (data.results ?? []).map((s: Record<string, unknown>, i: number) => ({
@@ -34,31 +42,38 @@ export async function searchOpenAlex(query: string, limit = 10): Promise<Journal
       submissionUrl: undefined,
     }));
   } catch {
-    return fallbackJournals(query);
+    return [];
   }
 }
 
-function fallbackJournals(query: string): JournalMatch[] {
-  const seed = [
-    { name: "BMJ Open", publisher: "BMJ", if: 2.9, oa: true },
-    { name: "PLOS ONE", publisher: "PLOS", if: 3.2, oa: true },
-    { name: "Frontiers in Medicine", publisher: "Frontiers", if: 3.1, oa: true },
-    { name: "Scientific Reports", publisher: "Nature", if: 4.6, oa: true },
-    { name: "BMC Medicine", publisher: "BMC", if: 7.0, oa: true },
-  ];
-  return seed.map((j, i) => ({
-    id: `fallback-${i}`,
-    name: j.name,
-    publisher: j.publisher,
-    fitScore: 88 - i * 6,
-    impactFactor: j.if,
-    openAccess: j.oa,
-    scopeOverlap: [query.slice(0, 40)],
-    submissionUrl: undefined,
-  }));
-}
+export async function matchFromAbstract(
+  abstract: string,
+  opts?: { studyType?: string; title?: string; publishers?: PublisherId[] }
+): Promise<JournalMatch[]> {
+  const registry = matchJournalsForManuscript({
+    abstract,
+    title: opts?.title,
+    studyType: opts?.studyType,
+    publishers: opts?.publishers ?? ["mdpi", "springer", "wiley", "medknow"],
+    limit: 8,
+  });
 
-export async function matchFromAbstract(abstract: string): Promise<JournalMatch[]> {
+  if (registry.length > 0) {
+    return registry.map(({ journal, fitScore }) => ({
+      id: journal.id,
+      name: journal.name,
+      publisher: journal.publisherName,
+      issn: journal.issn,
+      fitScore,
+      impactFactor: journal.impactFactor,
+      openAccess: journal.openAccess,
+      scopeOverlap: journal.scopeKeywords.slice(0, 4),
+      submissionUrl: journal.submissionUrl,
+      systemType: journal.systemType,
+      editorEmail: journal.editorEmail,
+    }));
+  }
+
   const keywords = abstract
     .split(/\s+/)
     .filter((w) => w.length > 5)

@@ -12,14 +12,14 @@ export async function POST(request: Request) {
 
   const formData = await request.formData();
   const file = formData.get("file") as File | null;
-  const studyType = (formData.get("studyType") as string) || "OTHER";
 
   if (!file) return NextResponse.json({ error: "No file" }, { status: 400 });
 
+  // Study type is always auto-detected during extraction
   const manuscript = await prisma.manuscript.create({
     data: {
       userId: session.user.id,
-      studyType: studyType as "RCT" | "COHORT" | "OTHER",
+      studyType: "OTHER",
       status: "uploading",
     },
   });

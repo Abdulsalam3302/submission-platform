@@ -78,7 +78,23 @@ OPENCLAW_NODE_URL=
 AGENT_WEBHOOK_SECRET=
 
 # Auth
-CLERK_SECRET_KEY=                      # or NextAuth
+NEXTAUTH_URL=
+NEXTAUTH_SECRET=
+
+# Gmail (optional — editor outreach drafts + rejection monitoring stubs)
+GMAIL_CLIENT_ID=
+GMAIL_CLIENT_SECRET=
+GMAIL_REDIRECT_URI=http://localhost:3000/api/integrations/gmail/callback
+```
+
+### Gmail OAuth stubs
+
+| Route | Purpose |
+|-------|---------|
+| `GET /api/integrations/gmail` | Start OAuth (or return setup instructions) |
+| `GET /api/integrations/gmail/callback` | OAuth callback stub |
+| `GET /api/outreach?attemptId=` | Editor email draft + Gmail status |
+| `GET /api/monitoring/rejections?manuscriptId=` | Decision-email monitoring stub |
 ```
 
 ## Rate limits & caching

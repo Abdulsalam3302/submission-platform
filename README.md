@@ -1,8 +1,10 @@
-# SubmitUntil — Submission Platform
+# SubmitUntil — Open-source submission platform
 
-**Upload once → AI + agents prepare → physician submits until accepted.**
+**Upload once → auto-detect study type → prepare packages → you approve → portal prep → final submit.**
 
-## Quick start (60 seconds)
+MIT-licensed. No pricing, no physician dual-role — one researcher workflow.
+
+## Quick start
 
 ```bash
 cd "/Users/abdulsalamaleid/Desktop/submission platform"
@@ -12,36 +14,18 @@ npm run dev
 ```
 
 1. Open **http://localhost:3000**
-2. Sign in: `researcher@demo.com` (Researcher)
-3. Click **Try sample paper** → full pipeline loads instantly
-4. Sign in as `physician@demo.com` → complete physician queue
-5. Back as researcher → **Simulate rejection** → next journal auto-queues
+2. Sign in: `researcher@demo.com`
+3. Click **Try sample paper** → pipeline + downloadable packages
+4. **Approve package** → **Run portal pre-fill** → **Final submit**
+5. Optionally **Simulate rejection** → next journal queues for approval
 
-## What improved (best-interest pass)
-
-| Improvement | Why it matters |
-|-------------|----------------|
-| **Landing page** | Clear value prop for new visitors |
-| **One-click sample demo** | See full flow without uploading |
-| **Sequential pipeline** | Only 1 active journal at a time (ethical default) |
-| **Rejection DNA + auto-advance** | Core promise: rejection → next journal in 1 click |
-| **SRS breakdown chart** | Researchers see quality dimensions |
-| **Auth middleware** | Protected routes + role checks |
-| **Velocity stats** | Hours saved updates on submit/reject |
-
-## Demo accounts
-
-| Role | Email |
-|------|-------|
-| Researcher | `researcher@demo.com` |
-| Physician | `physician@demo.com` |
-
-## Full journey
+## Flow
 
 ```
-Upload/sample → SRS + extraction → Build waterfall → Generate packages
-  → Physician QA → Researcher approves proof → Physician submits
-  → Rejection letter → Next journal queued automatically
+Upload → extract + auto study type + SRS
+  → Build MDPI/Springer/Wiley/Medknow pipeline
+  → Generate packages (cover letter, EQUATOR, guidelines, format, supplementary)
+  → Download files → Approve → Playwright stub pre-fill → Final submit
 ```
 
 ## Commands
@@ -49,15 +33,23 @@ Upload/sample → SRS + extraction → Build waterfall → Generate packages
 ```bash
 npm run dev          # Start app
 npm run build        # Production build
-npm run eval:srs     # Quality gate eval
+npm run eval:loop    # Quality metrics
+npm run db:seed      # Demo user + journal registry
 npm run db:studio    # Database browser
 ```
 
-## Production next (when you're ready)
+## Optional integrations
 
-1. Your real DOCX manuscript
-2. Neon PostgreSQL (`provider = postgresql` in schema)
-3. Target journal URLs for Playwright EM recipes
-4. Vercel deploy + Stripe on `/pricing`
+| Integration | Env vars | Status |
+|-------------|----------|--------|
+| Gmail outreach / rejection monitoring | `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REDIRECT_URI` | OAuth stubs |
+| Supabase storage | `SUPABASE_URL`, `SUPABASE_SERVICE_KEY` | Local `./uploads` by default |
+| Neon Postgres | `DATABASE_URL` + schema provider | SQLite for local dev |
+| Agent webhook | `AGENT_WEBHOOK_SECRET` | Playwright worker callback |
+| AI extraction | `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` | Heuristics work without keys |
 
-See [docs/FINAL_MASTER_PLAN.md](docs/FINAL_MASTER_PLAN.md)
+See [`.env.example`](.env.example) and [docs/INTEGRATIONS.md](docs/INTEGRATIONS.md).
+
+## License
+
+MIT — see [LICENSE](LICENSE).

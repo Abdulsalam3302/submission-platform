@@ -7,8 +7,8 @@ import { AppNav } from "@/components/app-nav";
 const inter = Inter({ subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "SubmitUntil — Upload once, submit until accepted",
-  description: "Medical research submission platform with physician QA and AI automation",
+  title: "SubmitUntil — Upload once, packages ready",
+  description: "Open-source manuscript submission platform — upload once, prepare packages, approve, submit",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

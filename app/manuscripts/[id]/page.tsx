@@ -30,14 +30,9 @@ export default async function ManuscriptPage({ params }: { params: Promise<{ id:
   });
 
   if (!manuscript) notFound();
-  if (manuscript.userId !== session.user.id && session.user.role === "RESEARCHER") {
+  if (manuscript.userId !== session.user.id) {
     redirect("/");
   }
 
-  return (
-    <ManuscriptWorkspace
-      manuscript={JSON.parse(JSON.stringify(manuscript))}
-      userRole={session.user.role}
-    />
-  );
+  return <ManuscriptWorkspace manuscript={JSON.parse(JSON.stringify(manuscript))} />;
 }

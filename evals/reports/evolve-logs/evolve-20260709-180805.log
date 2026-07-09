@@ -1,0 +1,53 @@
+[2026-07-09T15:08:05Z] ═══ Evolve loop starting ═══
+[2026-07-09T15:08:05Z] Root: /Users/abdulsalamaleid/Desktop/submission platform
+[2026-07-09T15:08:05Z] Interval: 1s | Max iterations: 1
+[2026-07-09T15:08:05Z] Log: /Users/abdulsalamaleid/Desktop/submission platform/evals/reports/evolve-logs/evolve-20260709-180805.log
+[2026-07-09T15:08:05Z] ── Iteration 1/1 ──
+
+> submission-platform@0.1.0 eval:investigate
+> tsx evals/runners/investigate-loop.ts
+
+SubmitUntil — investigation + evolution cycle
+
+Running eval:loop metrics…
+
+═══ INVESTIGATION LOOP ═══
+Overall: 82.3%
+Metrics (eval:loop): 100.0%
+Delta vs previous: +0.0pp
+Findings: 12 pass / 0 warn / 3 fail
+
+── Open questions ──
+  ? Which metric is most likely to regress after the single-role / no-pricing pivot?
+  ? Does removing the physician queue weaken medical compliance gates, or is researcher self-approval enough?
+  ? Are time-save claims still honest after UX simplification?
+  ? Can parallel journal prep proceed without an explicit ethics/parallel-approval control?
+  ? Do file download links still work for generated packages after storage/path changes?
+  ? Is the Playwright agent still reachable from a single-role researcher flow?
+  ? What is the smallest fixture change that would raise the weakest extraction metric?
+  ? Are critical routes still protected by middleware after publicPaths changes?
+
+── Actionable gaps (by impact) ──
+  ✗ [high] repo_no_pricing
+     Q: Has monetization/pricing been removed (page + nav + middleware)?
+     pricingPage=true pricingLinked=true
+     → Delete app/pricing, remove Pricing nav link, drop /pricing from middleware publicPaths
+  ✗ [high] repo_single_role_nav
+     Q: Is navigation single-role (no physician/admin dual-role UX)?
+     physicianNav=true roleBranch=true
+     → Remove physician queue link and role-conditional nav; keep researcher-only links
+  ✗ [medium] ux_auto_study_type
+     Q: Is study type auto-detected (no manual upload dropdown)?
+     manualStudyType=true extractionHasStudy=true
+     → Remove study-type dropdown from upload; show detected type from extraction
+
+Report: /Users/abdulsalamaleid/Desktop/submission platform/evals/reports/investigate-1783609686244.json
+Latest: /Users/abdulsalamaleid/Desktop/submission platform/evals/reports/investigate-latest.json
+[2026-07-09T15:08:06Z] Iteration 1 done (exit=1, overall=0.8228571428571432, regression=false)
+[2026-07-09T15:08:06Z] ═══ Evolve loop finished ═══
+[2026-07-09T15:08:06Z] Reason: completed
+[2026-07-09T15:08:06Z] Iterations run: 1/1
+[2026-07-09T15:08:06Z] First overall: 0.8228571428571432
+[2026-07-09T15:08:06Z] Best overall:  0.8228571428571432
+[2026-07-09T15:08:06Z] Last overall:  0.8228571428571432
+[2026-07-09T15:08:06Z] State: /Users/abdulsalamaleid/Desktop/submission platform/evals/reports/evolve-logs/evolve-20260709-180805.state

@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { getToken } from "next-auth/jwt";
 
-const publicPaths = ["/", "/login", "/pricing", "/api/auth"];
+const publicPaths = ["/", "/login", "/api/auth"];
 
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
@@ -19,14 +19,15 @@ export async function middleware(request: NextRequest) {
     return NextResponse.next();
   }
 
+  // Legacy physician routes removed — single researcher role
+  if (pathname.startsWith("/physician")) {
+    return NextResponse.redirect(new URL("/dashboard", request.url));
+  }
+
   const token = await getToken({ req: request, secret: process.env.NEXTAUTH_SECRET });
 
   if (!token && !pathname.startsWith("/api")) {
     return NextResponse.redirect(new URL("/login", request.url));
-  }
-
-  if (token?.role === "RESEARCHER" && pathname.startsWith("/physician")) {
-    return NextResponse.redirect(new URL("/dashboard", request.url));
   }
 
   return NextResponse.next();
